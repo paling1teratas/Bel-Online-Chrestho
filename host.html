@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Host Dashboard - Digital Buzzer</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+      :root {
+        --dark: #2f3542;
+        --red: #ff4757;
+        --green: #2ed573;
+      }
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: #f1f2f6;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+      }
+
+      .setup-section,
+      .game-section {
+        background: white;
+        padding: 30px;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        text-align: center;
+        margin-top: 50px;
+        width: 80%;
+        max-width: 600px;
+      }
+
+      .hidden {
+        display: none;
+      }
+      h1 {
+        color: var(--dark);
+      }
+
+      #qrcode {
+        margin: 20px 0;
+      }
+      #winnerText {
+        font-size: 4rem;
+        color: var(--red);
+        font-weight: bold;
+        margin: 20px 0;
+        min-height: 100px;
+      }
+
+      input,
+      button {
+        padding: 12px 20px;
+        border-radius: 8px;
+        border: 1px solid #ddd;
+        font-size: 1rem;
+      }
+      button {
+        background: var(--dark);
+        color: white;
+        border: none;
+        cursor: pointer;
+        transition: 0.3s;
+      }
+      button:hover {
+        opacity: 0.9;
+      }
+      .btn-reset {
+        background: var(--red);
+        margin-top: 20px;
+        font-weight: bold;
+      }
+
+      .stats {
+        margin-top: 20px;
+        font-size: 1.1rem;
+        color: #666;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="setupArea" class="setup-section">
+      <h1>Buzzer Setup ⚙️</h1>
+      <p>Berapa kelompok yang bermain?</p>
+      <input type="number" id="totalTeams" value="2" min="1" />
+      <button onclick="startSession()">Generate QR Code</button>
+    </div>
+
+    <div id="gameArea" class="game-section hidden">
+      <h1>SCAN UNTUK GABUNG 📱</h1>
+      <div id="qrcode"></div>
+      <p id="urlLink" style="font-size: 0.8rem; color: #888"></p>
+
+      <hr />
+
+      <h3>PENCETAN TERCEPAT:</h3>
+      <div id="winnerText">- MENUNGGU -</div>
+
+      <div class="stats">
+        Kelompok Terdaftar: <span id="regCount">0</span> /
+        <span id="limitCount">0</span>
+      </div>
+
+      <button class="btn-reset" onclick="resetGame()">RESET BEL</button>
+    </div>
+
+    <audio
+      id="sfx"
+      src="https://www.myinstants.com/media/sounds/buzzer.mp3"
+    ></audio>
+
+    <script>
+      // --- KONFIGURASI FIREBASE ---
+      const firebaseConfig = {
+        databaseURL:
+          "https://bel-online-chrestho-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      };
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.database();
+
+      // Ambil URL saat ini untuk dibuat QR Code
+      const currentUrl = window.location.href.replace("host.html", "user.html");
+
+      function startSession() {
+        const limit = document.getElementById("totalTeams").value;
+
+        // Simpan konfigurasi ke database
+        db.ref("buzzerConfig").set({
+          teamLimit: limit,
+          status: "active",
+        });
+
+        // Generate QR Code via Google Charts API
+        const qrSize = "200x200";
+        const qrUrl = `https://chart.googleapis.com/chart?cht=qr&chs=${qrSize}&chl=${encodeURIComponent(currentUrl)}`;
+        document.getElementById("qrcode").innerHTML =
+          `<img src="${qrUrl}" alt="QR Code">`;
+        document.getElementById("urlLink").innerText = currentUrl;
+        document.getElementById("limitCount").innerText = limit;
+
+        // Pindah Tampilan
+        document.getElementById("setupArea").classList.add("hidden");
+        document.getElementById("gameArea").classList.remove("hidden");
+      }
+
+      // Pantau Pemenang
+      db.ref("buzzerRun").on("value", (snapshot) => {
+        const data = snapshot.val();
+        if (data && data.isLocked) {
+          document.getElementById("winnerText").innerText = data.winner;
+          document.getElementById("sfx").play();
+        } else {
+          document.getElementById("winnerText").innerText = "- SIAP? -";
+        }
+      });
+
+      // Pantau Jumlah User yang masuk (opsional)
+      db.ref("teams").on("value", (snapshot) => {
+        const count = snapshot.numChildren();
+        document.getElementById("regCount").innerText = count;
+      });
+
+      function resetGame() {
+        db.ref("buzzerRun").set({ winner: "", isLocked: false });
+      }
+    </script>
+  </body>
+</html>

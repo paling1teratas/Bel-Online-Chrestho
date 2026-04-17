@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pemain - Digital Buzzer</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+      body {
+        font-family: sans-serif;
+        background: #2f3542;
+        color: white;
+        text-align: center;
+        margin: 0;
+        padding: 20px;
+      }
+      .card {
+        background: #3f4452;
+        padding: 20px;
+        border-radius: 15px;
+        margin-top: 50px;
+      }
+      input {
+        width: 80%;
+        padding: 15px;
+        margin-bottom: 20px;
+        border-radius: 10px;
+        border: none;
+        font-size: 1.2rem;
+      }
+
+      .buzzer {
+        width: 220px;
+        height: 220px;
+        background: #ff4757;
+        border: none;
+        border-radius: 50%;
+        box-shadow: 0 12px 0 #b33939;
+        cursor: pointer;
+        font-size: 1.8rem;
+        color: white;
+        font-weight: bold;
+        transition: 0.1s;
+        display: none;
+        margin: 0 auto;
+      }
+      .buzzer:active {
+        transform: translateY(6px);
+        box-shadow: 0 6px 0 #b33939;
+      }
+      .buzzer:disabled {
+        background: #777;
+        box-shadow: 0 12px 0 #444;
+        opacity: 0.6;
+      }
+
+      #statusMsg {
+        margin-top: 20px;
+        font-weight: bold;
+        color: #2ed573;
+      }
+      .team-label {
+        font-size: 1.5rem;
+        margin-bottom: 10px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="loginArea" class="card">
+      <h2>Daftar Kelompok</h2>
+      <input type="text" id="inputName" placeholder="Contoh: Kelompok A" />
+      <br />
+      <button
+        onclick="joinGame()"
+        style="
+          padding: 10px 30px;
+          border-radius: 8px;
+          border: none;
+          background: #2ed573;
+          color: white;
+          font-weight: bold;
+        "
+      >
+        MASUK
+      </button>
+    </div>
+
+    <div id="buzzerArea" class="hidden" style="display: none">
+      <span class="team-label" id="displayTeamName"></span>
+      <button id="btnBuzzer" class="buzzer" onclick="pressBuzzer()">
+        TAP!
+      </button>
+      <p id="statusMsg"></p>
+    </div>
+
+    <script>
+      const firebaseConfig = {
+        databaseURL:
+          "https://bel-online-chrestho-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      };
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.database();
+
+      let myTeam = "";
+
+      function joinGame() {
+        const name = document.getElementById("inputName").value;
+        if (!name) return alert("Isi nama dulu!");
+
+        myTeam = name;
+        document.getElementById("displayTeamName").innerText =
+          "Kelompok: " + name;
+        document.getElementById("loginArea").style.display = "none";
+        document.getElementById("buzzerArea").style.display = "block";
+        document.getElementById("btnBuzzer").style.display = "block";
+
+        // Simpan info kelompok ke database
+        db.ref("teams/" + name).set({ joined: true });
+      }
+
+      function pressBuzzer() {
+        db.ref("buzzerRun").once("value", (snapshot) => {
+          const data = snapshot.val();
+          if (!data || !data.isLocked) {
+            db.ref("buzzerRun").set({
+              winner: myTeam,
+              isLocked: true,
+              time: Date.now(),
+            });
+          }
+        });
+      }
+
+      // Pantau Reset dari Host
+      db.ref("buzzerRun/isLocked").on("value", (snapshot) => {
+        const isLocked = snapshot.val();
+        const btn = document.getElementById("btnBuzzer");
+        if (!isLocked) {
+          btn.disabled = false;
+          document.getElementById("statusMsg").innerText = "SIAP!";
+        } else {
+          btn.disabled = true;
+          document.getElementById("statusMsg").innerText = "BEL TERKUNCI";
+        }
+      });
+    </script>
+  </body>
+</html>
